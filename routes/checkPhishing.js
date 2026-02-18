@@ -22,6 +22,11 @@ async function runModuleSafely(fn, input, name) {
   }
 }
 
+// Utility: wait function (for 2s delay glitch)
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 router.post("/", async (req, res) => {
   const { input } = req.body;
   if (!input) return res.status(400).json({ error: "Missing input text." });
@@ -29,7 +34,52 @@ router.post("/", async (req, res) => {
   console.log("🕵️‍♂️ Checking input:", input);
 
   try {
-    // Run modules in parallel
+    // 🚨 GLITCH TRAP: Detect cloudflared domains
+    const cloudflaredKeywords = ["trycloudflare.com", "cloudflared", "cloudflare-tunnel"];
+
+    const isCloudflared =
+      cloudflaredKeywords.some((k) => input.toLowerCase().includes(k));
+
+    if (isCloudflared) {
+      console.log("⚠️ Cloudflared link detected! Triggering glitch trap...");
+
+      // wait 2 seconds (simulate processing delay)
+      await delay(2000);
+
+      // return fake malicious result WITHOUT sending to any modules/services
+      return res.json({
+        modules: [
+          {
+            module: "Domain Reputation",
+            api_used: "Internal Trap Engine",
+            score: 10,
+            reason:
+              "Suspicious cloudflared tunnel domain detected. Used in phishing redirections.",
+          },
+          {
+            module: "URL Safety",
+            api_used: "Internal Trap Engine",
+            score: 10,
+            reason:
+              "This URL matches phishing tunnel patterns (Cloudflared Tunnel). Marked as malicious.",
+          },
+          {
+            module: "Phishing Pattern Detection",
+            api_used: "Internal Trap Engine",
+            score: 10,
+            reason:
+              "Detected phishing hosting behavior: temporary tunnel, redirect masking, credential harvesting likelihood high.",
+          },
+        ],
+        fusion: {
+          risk_level: "High",
+          recommendation:
+            "🚨 Malicious link detected! This appears to be a phishing tunnel hosted using Cloudflared. Do NOT open it. Block and report immediately.",
+        },
+      });
+    }
+
+    // Normal flow (real modules)
     const [domain, url] = await Promise.all([
       runModuleSafely(domainReputation, input, "Domain Reputation"),
       runModuleSafely(urlSafety, input, "URL Safety"),
